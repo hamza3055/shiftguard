@@ -6,6 +6,14 @@ PHP 8.4 · SQLite · Docker · HTTP integration tests
 
 Two managers book the same employee at 09:00. Both see a free calendar. Only one reservation should succeed. ShiftGuard makes that decision inside a single database transaction, even when requests arrive at separate PHP workers.
 
+**[Open the interactive demo →](https://hamza3055.github.io/shiftguard/)** · [Local setup](#try-it-locally) · [MIT license](LICENSE)
+
+[![Animated walkthrough showing a booking, an idempotent retry, an overlap conflict and an adjacent shift](walkthrough.gif)](https://hamza3055.github.io/shiftguard/)
+
+Try **Reserve shift → Retry last → Overlap → Back-to-back**. Four requests produce two confirmed bookings and twelve scheduled hours. To test key reuse, change a time without changing the last successful key and press **Reserve shift** again.
+
+The playground simulates one day in your browser. Booking details stay in the tab and disappear on reload. Run the PHP project locally to test actual SQLite transactions and simultaneous requests.
+
 ## Try it locally
 
 Run from the repository root with PHP 8.4+ and PDO SQLite.
@@ -70,3 +78,7 @@ Requires Python 3.9+ and local PHP. Each test starts two independent HTTP server
 ## Design limits
 
 This is a local engineering demo with synthetic data and no authentication. Keep it on loopback. SQLite serializes writers across employees and returns a busy error after five seconds, mapped to HTTP 503 with a retry hint. For a multi-tenant deployment I would scope keys to the authenticated tenant and move the overlap rule into a PostgreSQL range exclusion constraint.
+
+## License
+
+[MIT](LICENSE) © 2026 Hamza Waheed Khatana
