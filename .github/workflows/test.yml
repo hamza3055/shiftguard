@@ -16,4 +16,4 @@ jobs:
         run: |
           docker build -t shiftguard .
           docker run -d --name shifts -p 127.0.0.1:8080:8080 shiftguard
-          curl --retry 5 --retry-connrefused -fsS 'http://127.0.0.1:8080/shifts?employee=e7' | grep -F '{"shifts":[]}'
+          curl --retry 5 --retry-all-errors --retry-delay 1 --max-time 5 -fsS 'http://127.0.0.1:8080/shifts?employee=e7' | grep -F '{"shifts":[]}'
