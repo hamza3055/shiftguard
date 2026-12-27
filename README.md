@@ -1,12 +1,20 @@
-# ShiftGuard
+![ShiftGuard — Scheduling API](banner.png)
 
-**A scheduling API for two hard cases — overlapping shifts and requests retried after a timeout.**
+<p align="center">
+  <a href="https://github.com/hamza3055/shiftguard/actions/workflows/test.yml"><img src="https://github.com/hamza3055/shiftguard/actions/workflows/test.yml/badge.svg?branch=Main" alt="ShiftGuard GitHub Actions status"></a>
+  <img src="https://img.shields.io/badge/PHP%208.4-142c46?style=flat-square&logo=php&logoColor=B2BCFF" alt="PHP 8.4">
+  <img src="https://img.shields.io/badge/SQLite-142c46?style=flat-square&logo=sqlite&logoColor=88D4FF" alt="SQLite">
+  <img src="https://img.shields.io/badge/Docker-142c46?style=flat-square&logo=docker&logoColor=55BAFF" alt="Docker">
+  <img src="https://img.shields.io/badge/Python%20tests-142c46?style=flat-square&logo=python&logoColor=FFDA62" alt="Python tests">
+</p>
 
-PHP 8.4 · SQLite · Docker · HTTP integration tests
+Two managers book the same employee at once. ShiftGuard uses a SQLite transaction to accept one reservation and return the original booking ID on a retry.
 
-Two managers book the same employee at 09:00. Both see a free calendar. Only one reservation should succeed. ShiftGuard makes that decision inside a single database transaction, even when requests arrive at separate PHP workers.
+<p align="center">
+  <a href="https://hamza3055.github.io/shiftguard/"><img src="live-demo.svg" alt="Open the ShiftGuard live demo" width="146"></a>
+</p>
 
-**[Open the interactive demo →](https://hamza3055.github.io/shiftguard/)** · [Local setup](#try-it-locally) · [MIT license](LICENSE)
+<p align="center"><a href="#try-it-locally">Local setup</a> &nbsp; · &nbsp; <a href="#why-the-race-is-safe">Transaction design</a> &nbsp; · &nbsp; <a href="#verify-the-behavior">Tests</a> &nbsp; · &nbsp; <a href="LICENSE">MIT license</a></p>
 
 [![Animated walkthrough showing a booking, an idempotent retry, an overlap conflict and an adjacent shift](walkthrough.gif)](https://hamza3055.github.io/shiftguard/)
 
