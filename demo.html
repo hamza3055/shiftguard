@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>ShiftGuard · Booking playground</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5fa;color:#14243b;font:15px/1.5 system-ui,sans-serif}
+header{background:#102038;color:white}header div,main{max-width:1090px;margin:auto;padding:21px 24px}
+header div,.bar,.examples{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+b{font-size:22px;letter-spacing:-.8px}b:before{content:'◩';color:#62ead0;margin-right:10px}
+header span{font-size:12px;color:#95f0dc;letter-spacing:1.5px}a{margin-left:auto;color:#a6f7e0}
+h1,h2,p{margin:0 0 10px}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1.3px}h2{font-size:19px;letter-spacing:-.4px}
+p,small{color:#51637c}main>p{margin-bottom:20px}
+section,form{padding:22px;background:white;border-radius:16px;border:1px solid #dce4ef;min-width:0}
+.bar{justify-content:space-between;margin-bottom:16px}.bar h2{margin:0}
+button,select,input{font:inherit;border:1px solid #c5d2e3;background:white;color:#1b3655;border-radius:9px;padding:10px 12px;min-width:0}
+button{font-size:14px;cursor:pointer;font-weight:650}button:hover{border-color:#007964;background:#e8faf6}
+.primary{color:white;background:#067667;border:0;width:100%;margin:12px 0;font-size:16px}.primary:hover{background:#005e53}
+.row{display:grid;grid-template-columns:65px 1fr;align-items:center;margin-bottom:10px}
+.track{height:44px;background:repeating-linear-gradient(90deg,#eef2f8 0,#eef2f8 calc(12.5% - 1px),#dce4ef calc(12.5% - 1px),#dce4ef 12.5%);position:relative;border-radius:7px}
+.slot{position:absolute;background:#076d62;color:white;inset-block:2px;box-shadow:inset 0 0 0 1px white;border-radius:7px;text-align:center;line-height:40px;font-size:13px;font-weight:bold;overflow:hidden;white-space:nowrap}
+.axis{margin-left:65px;display:flex;justify-content:space-between;font:12px monospace;color:#596e87;margin-bottom:9px}
+.grid{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;margin:16px 0}
+.pair{display:flex;gap:12px}label{display:block;flex:1;min-width:0;font-weight:600;font-size:13px}
+input,select{width:100%;display:block;margin:4px 0 12px;font-size:16px}
+.examples{gap:7px;margin:14px 0}.examples button{padding:7px 10px}
+pre{padding:14px;border-radius:10px;background:#102038;color:#9af7df;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+#status{color:#007060;font-size:22px;font-weight:750}#status.bad{color:#b43d26}
+ol{list-style:none;padding:0;margin:0}li{padding:9px 0;border-top:1px solid #e6ecf3;font-size:14px;overflow-wrap:anywhere}
+@media(max-width:740px){main,header div{padding:15px}.grid{grid-template-columns:1fr}section,form{padding:15px}header span{display:none}.axis{font-size:10px}.slot{font-size:11px}.row{grid-template-columns:50px 1fr}.axis{margin-left:50px}.examples button{font-size:12px}}
+</style>
+<header><div><b>ShiftGuard</b><span>API PLAYGROUND</span><a href="https://github.com/hamza3055/shiftguard">View PHP source ↗</a></div></header>
+<main><h1>Can you book the same shift twice?</h1>
+<p>Reserve a shift, retry the same request, then try an overlap. Watch the schedule and response change.</p>
+<section><div class="bar"><h2>Team schedule · UTC</h2><button id="reset">Reset demo</button></div>
+<div class="axis"><span>06:00</span><span>10:00</span><span>14:00</span><span>18:00</span><span>22:00</span></div>
+<div id="schedule"></div><small id="count"></small></section>
+<div class="grid"><form id="form"><h2>New reservation</h2>
+<label>Team member<select id="employee"><option value="e7">Mira · e7</option><option value="e8">Alex · e8</option></select></label>
+<div class="pair"><label>Start<select id="start"></select></label><label>End<select id="end"></select></label></div>
+<label>Idempotency key<input id="key" value="request-1" required pattern="[a-zA-Z0-9_\-]{1,64}" maxlength="64"></label>
+<small>Reuse a key for retries. Use a fresh key for a new shift.</small>
+<button class="primary">Reserve shift →</button>
+<small>Quick actions · Overlap and Back-to-back use Mira’s 09:00–17:00 example on an empty calendar.</small>
+<div class="examples"><button type="button" id="retry">Retry last</button><button type="button" id="overlap">Overlap</button><button type="button" id="adjacent">Back-to-back</button></div>
+</form>
+<section id="result"><div class="bar"><h2>Response</h2><code>POST /shifts</code></div>
+<div role="status"><div id="status">Ready</div><p id="reason">Start with the prefilled reservation for Mira.</p></div>
+<pre id="json">Waiting for a request…</pre><h2>Recent requests</h2><ol id="log"></ol></section></div>
+<p>This single-day simulation runs in your browser. Booking data stays in this tab. Reset or reload to clear the schedule. Run the PHP project locally to test concurrent workers and SQLite transactions.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const clock=n=>String(n).padStart(2,'0')+':00';
+const people={e7:'Mira',e8:'Alex'};
+for(let i=6;i<=22;i++){
+  if(i<22)$('start').add(new Option(clock(i),i));
+  if(i>6)$('end').add(new Option(clock(i),i));
+}
+let shifts=[],last,serial=0;
+function draw(){
+  $('schedule').replaceChildren();
+  for(const [id,name] of Object.entries(people)){
+    const row=document.createElement('div'),track=document.createElement('div');
+    row.className='row';track.className='track';row.append(name,track);
+    for(const s of shifts.filter(x=>x.employee===id)){
+      const slot=document.createElement('div');
+      slot.className='slot';slot.style.left=(s.start-6)*6.25+'%';slot.style.width=(s.end-s.start)*6.25+'%';
+      slot.title=name+' '+clock(s.start)+' – '+clock(s.end);slot.setAttribute('aria-label',slot.title);
+      slot.textContent=s.end-s.start>=7?clock(s.start)+' – '+clock(s.end):'#'+s.id;
+      track.append(slot);
+    }
+    $('schedule').append(row);
+  }
+  $('count').textContent=shifts.length+' confirmed '+(shifts.length===1?'shift':'shifts')+' · '+shifts.reduce((n,x)=>n+x.end-x.start,0)+' hours';
+  $('retry').disabled=!last;
+}
+function reserve(s){
+  const {start,end,employee,key}=s;
+  if(end<=start)return [422,'Invalid interval','End must be after start.',{error:'invalid_interval'}];
+  const old=shifts.find(x=>x.key===key);
+  if(old){
+    if(old.employee!==employee||old.start!==start||old.end!==end)
+      return [409,'Key reused','This key belongs to a different request.',{error:'key_reused'}];
+    return [200,'Replayed','Same key and details. The original ID is returned without a new row.',{id:old.id,replayed:true}];
+  }
+  const conflict=shifts.find(x=>x.employee===employee&&x.start<end&&x.end>start);
+  if(conflict)return [409,'Overlap blocked','Conflicts with shift #'+conflict.id+'. The schedule is unchanged.',{error:'shift_overlap'}];
+  const id=shifts.length+1;
+  shifts.push({...s,id});
+  return [201,'Created','Reservation saved for '+people[employee]+'.',{id,replayed:false}];
+}
+function fill(s){for(const k of ['employee','key','start','end'])$(k).value=s[k]}
+function submit(s){
+  fill(s);last=s;
+  const [code,label,reason,body]=reserve(s);
+  $('status').className=code>=400?'bad':'';
+  $('status').textContent=code+' · '+label;$('reason').textContent=reason;
+  $('json').textContent=JSON.stringify(body,null,2);
+  const item=document.createElement('li');
+  item.textContent=code+' · '+people[s.employee]+' · '+clock(s.start)+'–'+clock(s.end)+' · '+s.key;
+  $('log').prepend(item);if($('log').children.length>4)$('log').lastChild.remove();
+  draw();
+  if(innerWidth<=740)$('result').scrollIntoView({block:'nearest'});
+}
+const initial={employee:'e7',start:9,end:17,key:'request-1'};
+$('form').onsubmit=e=>{e.preventDefault();submit({employee:$('employee').value,start:+$('start').value,end:+$('end').value,key:$('key').value})};
+$('retry').onclick=()=>submit(last);
+function scenario(start,end){
+  if(!shifts.length)submit(initial);
+  let key;do{key='scenario-'+(++serial)}while(shifts.some(x=>x.key===key));
+  submit({employee:'e7',start,end,key});
+}
+$('overlap').onclick=()=>scenario(15,18);
+$('adjacent').onclick=()=>scenario(17,21);
+$('reset').onclick=()=>location.reload();
+fill(initial);draw();
+</script></html>
